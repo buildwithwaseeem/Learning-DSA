@@ -1,0 +1,21 @@
+1. Define a class Node to describe a node of a singly linkedlist??
+
+2.define a class SLL to implement list with __init__() method to create and initialise start reference variable.
+
+3.Define a method is_empty() to check if the linkedlist is empty in SLL class
+
+4. in class SLL , define a method insert_at_start() to insert an element at the starting of the list.
+
+5.  in class SLL , define a method insert_at_last() to insert an element at the ending of the list.
+
+6. in class SLL , define a method search() to find a node with specified element value.
+
+7. in class SLL , define a method insert_after() to insert a new node after a given node of the list.
+
+8. in class SLL , define a method to print all the elements of the list.
+
+9. in class SLL, implement iterator for SLL to access all  the elements of the list in a sequence.
+
+10. in class SLL , define a method delete_first() to delete first element from the list.
+
+11. in class SLL , define a method delete_last() to delete f element from the list.
