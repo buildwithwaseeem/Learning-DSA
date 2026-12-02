@@ -856,3 +856,317 @@ Extra memory: one more pointer (`prev`) per node compared to SLL.
 - Every insert/delete must update **both** directions.
 - Crashes come from edge cases: `None.prev` / `None.next` on the first or last node.
 - Next topic: **Circular Linked List**.
+
+#------------------------------------------------------------------------------
+# Circular Linked List (CLL) in Python — Learning Notes
+
+> **Topic:** Circular Singly Linked List
+> **Language:** Python 3
+> **Previous topics:** SLL, DLL
+
+---
+
+## Table of Contents
+
+1. [What is a Circular Linked List?](#1-what-is-a-circular-linked-list)
+2. [Key Difference: The Loop Condition](#2-key-difference-the-loop-condition)
+3. [Implementation](#3-implementation)
+4. [Operations Explained](#4-operations-explained)
+5. [Dry Run](#5-dry-run)
+6. [Complexity](#6-complexity)
+7. [Common Mistakes](#7-common-mistakes)
+8. [Where is it Used?](#8-where-is-it-used)
+9. [Practice Problems](#9-practice-problems)
+
+---
+
+## 1. What is a Circular Linked List?
+
+It is a linked list where the **last node points back to the head** instead of `None`. So there is no `None` at the end — the list forms a circle.
+
+```
+        ┌──────────────────────────────┐
+        ▼                              │
+head → [10] → [20] → [30] ─────────────┘
+```
+
+| | SLL | Circular LL |
+|---|---|---|
+| Last node's `next` | `None` | `head` |
+| End of list is detected by | `node.next == None` | `node.next is head` |
+| Can reach every node from any node | No | **Yes** |
+| Infinite loop risk | No | **Yes**, if you use the SLL loop condition |
+
+A one-node circular list points to itself: `head.next is head`.
+
+---
+
+## 2. Key Difference: The Loop Condition
+
+This is the **most important lesson** of this topic.
+
+```python
+# SLL traversal — STOPS at None
+while t != None:
+    ...
+
+# Circular list — this would run FOREVER (there is no None)
+while t != None:      # ❌ infinite loop
+    ...
+```
+
+Correct patterns for circular lists:
+
+```python
+# Pattern 1: stop AT the last node
+last = head
+while last.next is not head:
+    last = last.next
+
+# Pattern 2: do-while style (visit every node once)
+cur = head
+while True:
+    # use cur.data
+    cur = cur.next
+    if cur is head:
+        break
+```
+
+Python has no `do-while`, so we use `while True` + `break`. We need this because `head` itself must be visited **first**, so we can't test `cur is head` before the first step.
+
+---
+
+## 3. Implementation
+
+```python
+class Node:
+    def __init__(self, data, next=None):
+        self.data = data
+        self.next = next
+
+
+class CLL:
+    """Circular Singly Linked List (last node points back to head)."""
+
+    def __init__(self):
+        self.head = None
+
+    def _last(self):
+        cur = self.head
+        while cur.next is not self.head:
+            cur = cur.next
+        return cur
+
+    # ---------- insertion ----------
+    def insert_at_beg(self, value):
+        new = Node(value)
+        if self.head is None:
+            new.next = new            # points to itself
+        else:
+            last = self._last()
+            new.next = self.head
+            last.next = new           # keep the circle closed
+        self.head = new
+
+    def insert_at_end(self, value):
+        new = Node(value)
+        if self.head is None:
+            new.next = new
+            self.head = new
+            return
+        last = self._last()
+        last.next = new
+        new.next = self.head
+
+    def insert_after(self, x, value):
+        if self.head is None:
+            return False
+        cur = self.head
+        while True:
+            if cur.data == x:
+                cur.next = Node(value, cur.next)
+                return True
+            cur = cur.next
+            if cur is self.head:      # full circle, x not found
+                return False
+
+    # ---------- deletion ----------
+    def delete(self, value):
+        if self.head is None:
+            return False
+        if self.head.data == value:           # head case
+            if self.head.next is self.head:   # only one node
+                self.head = None
+            else:
+                last = self._last()
+                self.head = self.head.next
+                last.next = self.head         # re-close the circle
+            return True
+        prev, cur = self.head, self.head.next
+        while cur is not self.head:           # middle / last case
+            if cur.data == value:
+                prev.next = cur.next
+                return True
+            prev, cur = cur, cur.next
+        return False
+
+    # ---------- traversal ----------
+    def to_list(self):
+        if self.head is None:
+            return []
+        out, cur = [], self.head
+        while True:
+            out.append(cur.data)
+            cur = cur.next
+            if cur is self.head:
+                return out
+
+    def print_cll(self):
+        if self.head is None:
+            print("Empty list")
+            return
+        print(" -> ".join(map(str, self.to_list())) + f" -> (back to {self.head.data})")
+
+
+if __name__ == "__main__":
+    obj = CLL()
+    obj.insert_at_end(10)
+    obj.insert_at_end(20)
+    obj.insert_at_end(30)
+    obj.insert_at_beg(5)
+    obj.insert_after(20, 25)
+    obj.print_cll()                 # 5 -> 10 -> 20 -> 25 -> 30 -> (back to 5)
+    obj.delete(5);  obj.print_cll() # 10 -> 20 -> 25 -> 30 -> (back to 10)
+    obj.delete(25); obj.print_cll() # 10 -> 20 -> 30 -> (back to 10)
+    obj.delete(30); obj.print_cll() # 10 -> 20 -> (back to 10)
+```
+
+**Output**
+```
+5 -> 10 -> 20 -> 25 -> 30 -> (back to 5)
+10 -> 20 -> 25 -> 30 -> (back to 10)
+10 -> 20 -> 30 -> (back to 10)
+10 -> 20 -> (back to 10)
+```
+
+The same code is also saved as `circular_ll.py`, tested on: empty list, single node, head, middle, last, value not found.
+
+---
+
+## 4. Operations Explained
+
+### 4.1 Insert at Beginning
+
+Two links change: the **new node → old head**, and the **last node → new node**. Then `head = new`.
+
+```
+Before:  head → [10] → [20] ─┐
+                ▲            │
+                └────────────┘
+
+After:   head → [5] → [10] → [20] ─┐
+                 ▲                 │
+                 └─────────────────┘
+```
+
+If you only update `head` and forget `last.next = new`, the last node still points to the old head and the circle is **broken**: the new node is not part of the loop.
+
+### 4.2 Insert at End
+
+`last.next = new` and `new.next = head`. Head does not change.
+
+### 4.3 Insert After a Value
+
+Same as SLL: `cur.next = Node(value, cur.next)` (the new node takes over `cur`'s old next, then `cur` points to it). The only difference is the stopping condition: if we come back to `head`, then `x` is not in the list.
+
+### 4.4 Delete
+
+| Case | Action |
+|---|---|
+| Only one node | `head = None` |
+| Head (more nodes) | find `last`, `head = head.next`, `last.next = head` |
+| Middle or last | `prev.next = cur.next` |
+
+The **head case** is special: removing the head also means the last node must point to the new head, otherwise the circle still contains the deleted node.
+
+---
+
+## 5. Dry Run
+
+| Step | Call | List |
+|---|---|---|
+| 1 | `insert_at_end(10)` | `10 ↺` (points to itself) |
+| 2 | `insert_at_end(20)` | `10 → 20 ↺` |
+| 3 | `insert_at_end(30)` | `10 → 20 → 30 ↺` |
+| 4 | `insert_at_beg(5)` | `5 → 10 → 20 → 30 ↺` |
+| 5 | `insert_after(20, 25)` | `5 → 10 → 20 → 25 → 30 ↺` |
+| 6 | `delete(5)` (head) | `10 → 20 → 25 → 30 ↺` |
+| 7 | `delete(25)` (middle) | `10 → 20 → 30 ↺` |
+| 8 | `delete(30)` (last) | `10 → 20 ↺` |
+
+`↺` means the last node points back to head.
+
+---
+
+## 6. Complexity
+
+| Operation | Time | Space |
+|---|---|---|
+| Insert at beginning | O(n) — needs the last node | O(1) |
+| Insert at end | O(n) | O(1) |
+| Insert after value | O(n) | O(1) |
+| Delete by value | O(n) | O(1) |
+| Traversal | O(n) | O(1) |
+
+**Optimization:** keep a `tail` pointer instead of (or along with) `head`. Since `tail.next` is the head, both **insert at beginning and insert at end become O(1)**. This is how queues and round-robin schedulers are usually built.
+
+---
+
+## 7. Common Mistakes
+
+1. **Using `while t != None`** → infinite loop. Always compare with `head`.
+2. **Forgetting to re-close the circle** (`last.next = ...`) after inserting or deleting at the head.
+3. **Not handling the single-node case** — `head.next is head`, so deleting it means `head = None`.
+4. **Using `while cur is not head` for printing** — the loop never runs the first time if you start with `cur = head`. Use the `while True` + `break` pattern.
+5. **Forgetting the empty list** — `head is None`, so any `head.next` crashes.
+6. **Wrong "not found" detection** — in a circular list, "not found" means you came back to `head`, not that you reached `None`.
+
+---
+
+## 8. Where is it Used?
+
+- **Round-robin scheduling** (OS gives each process a turn, then loops)
+- **Circular buffers / queues**
+- **Music or image playlists that repeat**
+- **Multiplayer games** (turn order that loops)
+- **Josephus problem** (classic circle elimination)
+
+---
+
+## 9. Practice Problems
+
+**Basic**
+- Count the nodes in a circular list
+- Search for a value
+- Delete the last node
+- Insert at a given position
+
+**Intermediate**
+- Check whether a given linked list is circular
+- Split a circular list into two halves
+- Implement a **Josephus problem** solver using the CLL
+- Convert the CLL to use a `tail` pointer (O(1) insert at both ends)
+
+**Challenge**
+- Implement a **Circular Doubly Linked List**
+- Detect a cycle and find where it starts (LeetCode 142 — Linked List Cycle II)
+- Build a round-robin scheduler with time slices
+
+---
+
+## Quick Summary
+
+- In a circular list, the last node points to `head` — no `None` anywhere.
+- Loop conditions change: `cur is not head` instead of `cur != None`.
+- Always keep the circle closed after any insertion or deletion at the head or the end.
+- Next topic: **Stack and Queue** (a circular list is a good base for a queue).
