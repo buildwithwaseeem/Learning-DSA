@@ -857,7 +857,7 @@ Extra memory: one more pointer (`prev`) per node compared to SLL.
 - Crashes come from edge cases: `None.prev` / `None.next` on the first or last node.
 - Next topic: **Circular Linked List**.
 
-#------------------------------------------------------------------------------
+# ---------------------------------------------------------------------
 # Circular Linked List (CLL) in Python — Learning Notes
 
 > **Topic:** Circular Singly Linked List
