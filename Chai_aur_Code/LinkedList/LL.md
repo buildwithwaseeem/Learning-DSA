@@ -420,3 +420,439 @@ The trick is **handling the head separately**, then starting `prev = head`, `cur
 - Insertion at the beginning is O(1); everything involving search or the end is O(n).
 - Most bugs come from **edge cases**: empty list, head, last node, value not found.
 - Next topic: **Doubly Linked List (DLL)** and **Circular Linked List**.
+
+# -----------------------------------------------------------------------------
+# Doubly Linked List (DLL) in Python — Learning Notes
+
+> **Day topic:** Doubly Linked List (DLL)
+> **Language:** Python 3
+> **Operations covered:** Insert at beginning, insert at end, insert after a value, delete by value, forward traversal
+> **Previous topic:** Singly Linked List (SLL)
+
+---
+
+## Table of Contents
+
+1. [What is a Doubly Linked List?](#1-what-is-a-doubly-linked-list)
+2. [SLL vs DLL](#2-sll-vs-dll)
+3. [Node and DLL Class](#3-node-and-dll-class)
+4. [Operations Explained](#4-operations-explained)
+5. [Dry Run of the Driver Code](#5-dry-run-of-the-driver-code)
+6. [Code Review: Bugs Found in My Version](#6-code-review-bugs-found-in-my-version)
+7. [Improved Implementation](#7-improved-implementation)
+8. [Time and Space Complexity](#8-time-and-space-complexity)
+9. [Pointer Rules and Common Mistakes](#9-pointer-rules-and-common-mistakes)
+10. [Practice Problems](#10-practice-problems)
+
+---
+
+## 1. What is a Doubly Linked List?
+
+In a DLL every node stores **two** links:
+
+- `next` → the node after it
+- `prev` → the node before it
+
+```
+        head
+          │
+          ▼
+None ◀─ [ 5 ] ⇄ [ 10 ] ⇄ [ 20 ] ⇄ [ 30 ] ─▶ None
+```
+
+- `head.prev` is always `None`
+- `last.next` is always `None`
+
+Because of `prev`, we can move **both forward and backward**, and we can delete a node if we only have a reference to that node (no need for a separate `prev` tracker like in SLL).
+
+---
+
+## 2. SLL vs DLL
+
+| Feature | SLL | DLL |
+|---|---|---|
+| Links per node | 1 (`next`) | 2 (`next`, `prev`) |
+| Traversal | Forward only | Forward and backward |
+| Delete a given node | Needs `prev` pointer tracking | `node.prev` is already available |
+| Memory per node | Less | More (extra pointer) |
+| Pointer updates per insert/delete | Fewer | More (error-prone!) |
+
+**Main lesson:** in DLL, every insert or delete must update **both** directions. Forgetting one side is the most common bug.
+
+---
+
+## 3. Node and DLL Class
+
+```python
+class Node:
+    def __init__(self, value=None):
+        self.data = value
+        self.next = None
+        self.prev = None
+
+class DLL:
+    def __init__(self):
+        self.head = None
+```
+
+---
+
+## 4. Operations Explained
+
+### 4.1 `insertAtBeg(value)`
+
+```python
+def insertAtBeg(self, value):
+    temp = Node(value)
+    if self.head == None:        # empty list
+        self.head = temp
+        return
+    temp.next = self.head        # 1. new -> old head
+    self.head.prev = temp        # 2. old head <- new
+    self.head = temp             # 3. head moves to new
+```
+
+```
+Before:      head → [10] ⇄ [20]
+After 1+2:   [5] ⇄ [10] ⇄ [20]
+After 3:     head → [5] ⇄ [10] ⇄ [20]
+```
+
+**O(1).** Do step 3 last, otherwise you lose the old head.
+
+---
+
+### 4.2 `insertAtEnd(value)`
+
+```python
+def insertAtEnd(self, value):
+    temp = Node(value)
+    if self.head == None:
+        self.head = temp
+        return
+    t = self.head
+    while t.next != None:        # stop AT last node
+        t = t.next
+    t.next = temp                # last -> new
+    temp.prev = t                # last <- new
+```
+
+**O(n)** (walk to the end). Keeping a `tail` pointer would make it O(1).
+
+---
+
+### 4.3 `insertAtMid(value, x)` — insert after node with value `x`
+
+```python
+def insertAtMid(self, value, x):
+    t = self.head
+    while t.next != None:
+        if t.data == x:
+            break
+        else:
+            t = t.next
+    temp = Node(value)
+    temp.next = t.next
+    t.next.prev = temp
+    t.next = temp
+    temp.prev = t
+```
+
+**4 pointer changes** (this is the heart of DLL):
+
+```
+Insert 50 after 20:
+
+   [10] ⇄ [20] ⇄ [30]
+           t
+
+1. temp.next = t.next        → 50 points forward to 30
+2. t.next.prev = temp        → 30 points back to 50
+3. t.next = temp             → 20 points forward to 50
+4. temp.prev = t             → 50 points back to 20
+
+   [10] ⇄ [20] ⇄ [50] ⇄ [30]
+```
+
+**Order matters:** steps 1 and 2 use `t.next`, so they must run **before** step 3 changes it.
+
+⚠️ This version crashes in several cases — see [Section 6](#6-code-review-bugs-found-in-my-version).
+
+---
+
+### 4.4 `DelDLL(value)` — delete by value
+
+Three cases:
+
+| Case | What to do |
+|---|---|
+| Head | `head = head.next`, `head.prev = None` |
+| Middle | `t.prev.next = t.next` and `t.next.prev = t.prev` |
+| Last | `t.prev.next = None` |
+
+```
+Delete 20 (middle):
+
+[10] ⇄ [20] ⇄ [30]
+
+t.prev.next = t.next   →  10 skips 20, points to 30
+t.next.prev = t.prev   →  30 skips 20, points back to 10
+
+[10] ⇄ [30]
+```
+
+⚠️ Head case crashes for a single-node list — see Section 6.
+
+---
+
+### 4.5 `printDLL()`
+
+```python
+def printDLL(self):
+    t1 = self.head
+    while t1 != None:
+        print(t1.data, end=" <--> ")
+        t1 = t1.next
+```
+
+Works, but prints a trailing ` <--> ` and no newline. Cosmetic issue only.
+
+---
+
+## 5. Dry Run of the Driver Code
+
+```python
+obj = DLL()
+obj.insertAtEnd(10)
+obj.insertAtEnd(20)
+obj.insertAtEnd(30)
+obj.insertAtEnd(40)
+obj.insertAtBeg(5)
+obj.insertAtMid(50, 20)
+obj.insertAtMid(50, 30)
+obj.DelDLL(5)
+obj.DelDLL(50)
+obj.DelDLL(40)
+obj.printDLL()
+```
+
+| Step | Call | List state |
+|---|---|---|
+| 1–4 | `insertAtEnd` 10, 20, 30, 40 | `10 ⇄ 20 ⇄ 30 ⇄ 40` |
+| 5 | `insertAtBeg(5)` | `5 ⇄ 10 ⇄ 20 ⇄ 30 ⇄ 40` |
+| 6 | `insertAtMid(50, 20)` | `5 ⇄ 10 ⇄ 20 ⇄ 50 ⇄ 30 ⇄ 40` |
+| 7 | `insertAtMid(50, 30)` | `5 ⇄ 10 ⇄ 20 ⇄ 50 ⇄ 30 ⇄ 50 ⇄ 40` |
+| 8 | `DelDLL(5)` (head) | `10 ⇄ 20 ⇄ 50 ⇄ 30 ⇄ 50 ⇄ 40` |
+| 9 | `DelDLL(50)` (middle, **first** 50 only) | `10 ⇄ 20 ⇄ 30 ⇄ 50 ⇄ 40` |
+| 10 | `DelDLL(40)` (last) | `10 ⇄ 20 ⇄ 30 ⇄ 50` |
+
+**Output:**
+```
+10 <--> 20 <--> 30 <--> 50 <-->
+```
+
+Good test design: the driver covers head, middle and last deletion, and a duplicate value (`50` appears twice, only the first is removed).
+
+---
+
+## 6. Code Review: Bugs Found in My Version
+
+I ran the original code on edge cases. The driver works, but these inputs crash:
+
+| # | Method | Input | Result |
+|---|---|---|---|
+| 1 | `insertAtMid` | `x` is the **last** node, e.g. `[1,2,3]`, `insertAtMid(9, 3)` | `AttributeError` 🔴 |
+| 2 | `insertAtMid` | `x` **not found** | `AttributeError` 🔴 |
+| 3 | `insertAtMid` | empty list | `AttributeError` 🔴 |
+| 4 | `DelDLL` | single-node list, delete that node | `AttributeError` 🔴 |
+| 5 | `DelDLL` | value not found | silent, no message 🟡 |
+
+### Why they happen
+
+**Bugs 1–3 (`insertAtMid`):** the loop stops when `t.next == None`, so `t` is the last node. Then `t.next.prev = temp` becomes `None.prev` → crash. The code also never checks whether `x` was really found: when the loop ends without a `break`, it inserts after the last node anyway (or crashes). For an empty list, `t.next` itself is `None.next`.
+
+**Bug 4 (`DelDLL`):** deleting the head does `self.head = t.next` (which is `None` for a single node) and then `self.head.prev = None` → `None.prev`.
+
+**Fix pattern for all of them:** guard every `x.next.prev = ...` or `x.prev.next = ...` with `if x.next:` / `if x.prev:`. The last node has no next, and the first node has no prev.
+
+### What was done well
+
+- Head, middle and last cases of delete are all handled separately and correctly.
+- The empty-list check in `DelDLL` is present.
+- `insertAtMid` uses `break`, so only the first match is used (this was a bug in the SLL version, and it's fixed here).
+- Correct order of the four pointer updates in `insertAtMid`.
+
+---
+
+## 7. Improved Implementation
+
+All edge cases fixed. Tested on: empty list, single node, head, middle, last, value not found, and forward + reverse traversal to verify that `prev` links are correct.
+
+```python
+class Node:
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+        self.prev = None
+
+
+class DLL:
+    def __init__(self):
+        self.head = None
+
+    # ---------- insertion ----------
+    def insert_at_beg(self, value):
+        new = Node(value)
+        if self.head is not None:
+            new.next = self.head
+            self.head.prev = new
+        self.head = new
+
+    def insert_at_end(self, value):
+        new = Node(value)
+        if self.head is None:
+            self.head = new
+            return
+        cur = self.head
+        while cur.next:
+            cur = cur.next
+        cur.next = new
+        new.prev = cur
+
+    def insert_after(self, x, value):
+        """Insert `value` after the first node containing `x`."""
+        cur = self.head
+        while cur and cur.data != x:     # visits the last node too
+            cur = cur.next
+        if cur is None:                  # empty list or x not found
+            return False
+        new = Node(value)
+        new.prev = cur
+        new.next = cur.next
+        if cur.next:                     # only if cur is NOT the last node
+            cur.next.prev = new
+        cur.next = new
+        return True
+
+    # ---------- deletion ----------
+    def delete(self, value):
+        """Delete the first node containing `value`."""
+        cur = self.head
+        while cur and cur.data != value:
+            cur = cur.next
+        if cur is None:                  # empty list or not found
+            return False
+        if cur.prev:                     # not head
+            cur.prev.next = cur.next
+        else:                            # head
+            self.head = cur.next
+        if cur.next:                     # not last
+            cur.next.prev = cur.prev
+        return True
+
+    # ---------- traversal ----------
+    def to_list(self):
+        out, cur = [], self.head
+        while cur:
+            out.append(cur.data)
+            cur = cur.next
+        return out
+
+    def to_list_reverse(self):
+        """Walk to the tail, then back using prev (DLL's superpower)."""
+        if self.head is None:
+            return []
+        cur = self.head
+        while cur.next:
+            cur = cur.next
+        out = []
+        while cur:
+            out.append(cur.data)
+            cur = cur.prev
+        return out
+
+    def print_dll(self):
+        if self.head is None:
+            print("Empty list")
+        else:
+            print(" <-> ".join(map(str, self.to_list())))
+```
+
+### Why `delete` is shorter now
+
+Instead of 3 separate cases with different loops, we **find the node first**, then fix links with two small `if` checks:
+
+- `if cur.prev` → there is a node before it, so update its `next`; otherwise `cur` was the head.
+- `if cur.next` → there is a node after it, so update its `prev`; otherwise `cur` was the last node.
+
+That single pattern covers head, middle, last and single-node deletion.
+
+### Verification output
+
+```
+insert/delete scenario  →  10 <-> 20 <-> 30 <-> 50
+reverse traversal       →  [50, 30, 20, 10]     (prev links are correct)
+insert_after(last node) →  [1, 2, 3, 9]  /  reverse [9, 3, 2, 1]
+delete only node        →  [] , head = None
+delete 2 then 3         →  [1, 3] then [1]
+not found / empty       →  False
+```
+
+---
+
+## 8. Time and Space Complexity
+
+| Operation | Time | Space |
+|---|---|---|
+| Insert at beginning | **O(1)** | O(1) |
+| Insert at end | O(n) — O(1) with a `tail` pointer | O(1) |
+| Insert after value | O(n) to find, O(1) to link | O(1) |
+| Delete by value | O(n) to find, O(1) to unlink | O(1) |
+| Delete a node when you already hold a reference to it | **O(1)** | O(1) |
+| Traversal (forward or backward) | O(n) | O(1) |
+
+Extra memory: one more pointer (`prev`) per node compared to SLL.
+
+---
+
+## 9. Pointer Rules and Common Mistakes
+
+1. **Every link change has two sides.** If `A.next = B`, then also `B.prev = A`.
+2. **Insert:** set the new node's own pointers first (`new.prev`, `new.next`), then update the neighbours.
+3. **Never write `x.next.prev` or `x.prev.next` without checking `x.next` / `x.prev` is not `None`.**
+4. **Always test:** empty list, single node, head, middle, last, value not found.
+5. **Check with reverse traversal.** If forward print looks right but reverse is wrong, a `prev` pointer is broken.
+6. **Don't lose the head.** Use a temp pointer (`t` / `cur`) for traversal.
+7. **Loop conditions:** `while t.next` stops **at** the last node; `while t` goes **past** it. Choose deliberately.
+
+---
+
+## 10. Practice Problems
+
+**Basic**
+- Print the list in reverse using `prev`
+- Count nodes and return the length
+- Insert at a given index
+- Delete the first node / last node
+- Search a value and return its index
+
+**Intermediate**
+- Reverse a DLL (swap `next` and `prev` of each node)
+- Delete all occurrences of a value
+- Insert **before** a given value
+- Check whether the list is a palindrome (compare from both ends)
+- Add a `tail` pointer and make `insert_at_end` O(1)
+
+**Challenge**
+- Implement a **Circular Doubly Linked List**
+- Build an **LRU Cache** (DLL + hash map), LeetCode 146
+- Flatten a Multilevel Doubly Linked List, LeetCode 430
+
+---
+
+## Quick Summary
+
+- A DLL node has `prev` and `next`, so we can move both ways and unlink a node in O(1) once we have it.
+- Every insert/delete must update **both** directions.
+- Crashes come from edge cases: `None.prev` / `None.next` on the first or last node.
+- Next topic: **Circular Linked List**.
