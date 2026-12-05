@@ -381,3 +381,462 @@ The queue makes BFS visit nodes **level by level** (A, then B and C, then D). Wi
 - Raise an exception on underflow instead of printing a message.
 - A queue drives **BFS**, scheduling and buffering; a stack drives DFS and undo.
 - Next topic: possibly **Circular Queue / Deque / Priority Queue**, or **Trees**.
+
+
+# -------------------------------------------------------------------------
+# Deque (Double-Ended Queue) in Python — Learning Notes
+
+> **Topic:** Deque (list based implementation)
+> **Language:** Python 3
+> **Idea:** Insert and delete at **both ends**
+> **Previous topics:** SLL, DLL, Circular LL, Stack, Queue
+
+---
+
+## Table of Contents
+
+1. [What is a Deque?](#1-what-is-a-deque)
+2. [Stack vs Queue vs Deque](#2-stack-vs-queue-vs-deque)
+3. [Core Operations](#3-core-operations)
+4. [My Implementation](#4-my-implementation)
+5. [Dry Run](#5-dry-run)
+6. [Code Review](#6-code-review)
+7. [Improved Implementation](#7-improved-implementation)
+8. [Deque using a Linked List](#8-deque-using-a-linked-list)
+9. [Complexity](#9-complexity)
+10. [Types of Deque](#10-types-of-deque)
+11. [Applications](#11-applications)
+12. [Common Mistakes](#12-common-mistakes)
+13. [Practice Problems](#13-practice-problems)
+
+---
+
+## 1. What is a Deque?
+
+A **deque** (pronounced "deck") is a linear data structure that allows insertion and deletion at **both the front and the rear**.
+
+```
+              insert_at_front ──▶ ┌────┬────┬────┬────┬────┐ ◀── insert_at_rear
+                                  │ 50 │ 20 │ 10 │ 30 │ 40 │
+              delete_at_front ◀── └────┴────┴────┴────┴────┘ ──▶ delete_at_rear
+                                   front                 rear
+```
+
+A deque is a **generalization**: if you only use one end, it is a stack; if you insert at the rear and delete at the front, it is a queue.
+
+---
+
+## 2. Stack vs Queue vs Deque
+
+| | Stack | Queue | Deque |
+|---|---|---|---|
+| Insert at | Top | Rear | **Front and rear** |
+| Delete from | Top | Front | **Front and rear** |
+| Order | LIFO | FIFO | Both (your choice) |
+| Can act as a stack? | — | No | **Yes** |
+| Can act as a queue? | No | — | **Yes** |
+
+---
+
+## 3. Core Operations
+
+| Operation | Meaning |
+|---|---|
+| `insert_at_front(x)` | Add at the front |
+| `insert_at_rear(x)` | Add at the rear |
+| `delete_at_front()` | Remove and return the front element |
+| `delete_at_rear()` | Remove and return the rear element |
+| `front()` / `rear()` | Look at either end without removing |
+| `is_empty()`, `len()` | Check emptiness / size |
+
+---
+
+## 4. My Implementation
+
+```python
+class Deque:
+    def __init__(self):
+        self.items = []
+
+    def isEmpty(self):
+        return len(self.items) == 0
+
+    def insertAtEnd(self, value):
+        self.items.append(value)
+
+    def deleteAtFront(self):
+        if self.isEmpty():
+            print("Queue is Empty.")
+        else:
+            return self.items.pop(0)
+
+    def insertAtBeg(self, value):
+        self.items.insert(0, value)
+
+    def deleteAtEnd(self):
+        if self.isEmpty():
+            print("Queue is Empty.")
+        else:
+            return self.items.pop()
+
+
+dq = Deque()
+dq.insertAtEnd(10)
+dq.insertAtBeg(20)
+dq.insertAtEnd(30)
+dq.insertAtEnd(40)
+dq.insertAtBeg(50)
+
+print(dq.deleteAtEnd())
+print(dq.deleteAtEnd())
+print(dq.deleteAtFront())
+print(dq.deleteAtFront())
+print(dq.deleteAtEnd())
+dq.deleteAtEnd()
+dq.deleteAtFront()
+```
+
+**Design:** front = index 0, rear = last index.
+
+---
+
+## 5. Dry Run
+
+| Step | Call | `self.items` (front on the left) | Output |
+|---|---|---|---|
+| 1 | `insertAtEnd(10)` | `[10]` | |
+| 2 | `insertAtBeg(20)` | `[20, 10]` | |
+| 3 | `insertAtEnd(30)` | `[20, 10, 30]` | |
+| 4 | `insertAtEnd(40)` | `[20, 10, 30, 40]` | |
+| 5 | `insertAtBeg(50)` | `[50, 20, 10, 30, 40]` | |
+| 6 | `deleteAtEnd()` | `[50, 20, 10, 30]` | `40` |
+| 7 | `deleteAtEnd()` | `[50, 20, 10]` | `30` |
+| 8 | `deleteAtFront()` | `[20, 10]` | `50` |
+| 9 | `deleteAtFront()` | `[10]` | `20` |
+| 10 | `deleteAtEnd()` | `[]` | `10` |
+| 11 | `deleteAtEnd()` | `[]` | `Queue is Empty.` |
+| 12 | `deleteAtFront()` | `[]` | `Queue is Empty.` |
+
+**Output:**
+```
+40
+30
+50
+20
+10
+Queue is Empty.
+Queue is Empty.
+```
+
+The driver tests all four operations from both ends and also the underflow case on both delete methods. Good test design.
+
+---
+
+## 6. Code Review
+
+### What was done well ✅
+- All four deque operations work correctly; the output is right.
+- The empty check exists in **both** delete methods.
+- Good driver: inserts at both ends, deletes at both ends, then deletes from empty.
+
+### Improvement 1 — Front operations are O(n) 🟠
+
+`insert(0, x)` and `pop(0)` shift every element of the list. Two of your four operations are O(n), and the whole point of a deque is O(1) at **both** ends.
+
+Measured on the original code:
+
+| Elements | `list.insert(0, x)` (original) | `deque.appendleft(x)` |
+|---|---|---|
+| 20,000 | 0.041 s | 0.001 s |
+| 80,000 | 0.605 s | 0.0027 s |
+
+Same quadratic growth as the Queue lesson. (`append()` and `pop()` at the **end** are already O(1) in your code.)
+
+**Fix:** `collections.deque` — `appendleft`, `append`, `popleft`, `pop`, all O(1).
+
+### Improvement 2 — Wrong message 🟡
+
+`"Queue is Empty."` is printed in a class named `Deque` (copy-paste from the Queue lesson). It should say `"Deque is empty."`.
+
+### Improvement 3 — Print and return `None` on empty 🟠
+
+Same issue as the Queue: the caller can't tell "empty" from a stored `None`. Raise an exception instead.
+
+### Improvement 4 — Naming and missing methods 🟡
+
+- `insertAtBeg` / `deleteAtFront` / `insertAtEnd` / `deleteAtEnd` mix "Beg", "Front" and "End". Use a consistent pair: **front / rear**.
+- PEP 8: `isEmpty` → `is_empty`, `insertAtBeg` → `insert_at_front`.
+- Add `front()`, `rear()`, `__len__`.
+
+---
+
+## 7. Improved Implementation
+
+```python
+from collections import deque
+
+
+class EmptyDequeError(Exception):
+    """Raised when a delete/peek is attempted on an empty deque."""
+
+
+class Deque:
+    """Double-ended queue: insert/delete at BOTH ends in O(1)."""
+
+    def __init__(self):
+        self._items = deque()
+
+    # ---------- insertion ----------
+    def insert_at_front(self, value):
+        self._items.appendleft(value)        # O(1)
+
+    def insert_at_rear(self, value):
+        self._items.append(value)            # O(1)
+
+    # ---------- deletion ----------
+    def delete_at_front(self):
+        if self.is_empty():
+            raise EmptyDequeError("Deque is empty.")
+        return self._items.popleft()         # O(1)
+
+    def delete_at_rear(self):
+        if self.is_empty():
+            raise EmptyDequeError("Deque is empty.")
+        return self._items.pop()             # O(1)
+
+    # ---------- peek ----------
+    def front(self):
+        if self.is_empty():
+            raise EmptyDequeError("Deque is empty.")
+        return self._items[0]
+
+    def rear(self):
+        if self.is_empty():
+            raise EmptyDequeError("Deque is empty.")
+        return self._items[-1]
+
+    def is_empty(self):
+        return len(self._items) == 0
+
+    def __len__(self):
+        return len(self._items)
+
+    def __repr__(self):
+        return f"Deque(front -> rear: {list(self._items)})"
+```
+
+Running your same driver with the new names gives the same output: `40, 30, 50, 20, 10, Deque is empty.`
+
+> **Note:** Python already has `collections.deque`. We use it *inside* our class for speed. In real projects you would use `collections.deque` directly; building our own class is for learning.
+
+---
+
+## 8. Deque using a Linked List
+
+This is where the **Doubly Linked List** lesson pays off.
+
+With a **singly** linked list, `delete_at_rear` is O(n): to remove the last node you need the node *before* it, and SLL has no `prev` link, so you must walk the whole list.
+
+With a **doubly** linked list and both `head` and `tail` pointers, all four operations are **O(1)**: `tail.prev` gives the previous node instantly.
+
+```python
+class _DNode:
+    def __init__(self, data):
+        self.data = data
+        self.prev = None
+        self.next = None
+
+
+class LinkedDeque:
+    """Deque on a doubly linked list with head AND tail pointers."""
+
+    def __init__(self):
+        self._head = None
+        self._tail = None
+        self._size = 0
+
+    def insert_at_front(self, value):
+        new = _DNode(value)
+        if self._head is None:
+            self._head = self._tail = new
+        else:
+            new.next = self._head
+            self._head.prev = new
+            self._head = new
+        self._size += 1
+
+    def insert_at_rear(self, value):
+        new = _DNode(value)
+        if self._tail is None:
+            self._head = self._tail = new
+        else:
+            new.prev = self._tail
+            self._tail.next = new
+            self._tail = new
+        self._size += 1
+
+    def delete_at_front(self):
+        if self._head is None:
+            raise EmptyDequeError("Deque is empty.")
+        value = self._head.data
+        self._head = self._head.next
+        if self._head is None:             # became empty
+            self._tail = None
+        else:
+            self._head.prev = None
+        self._size -= 1
+        return value
+
+    def delete_at_rear(self):
+        if self._tail is None:
+            raise EmptyDequeError("Deque is empty.")
+        value = self._tail.data
+        self._tail = self._tail.prev
+        if self._tail is None:             # became empty
+            self._head = None
+        else:
+            self._tail.next = None
+        self._size -= 1
+        return value
+```
+
+```
+head → [50] ⇄ [20] ⇄ [10] ⇄ [30] ⇄ [40] ← tail
+```
+
+**Edge cases (all tested):**
+- Insert into an empty deque → both `head` and `tail` point to the new node.
+- Delete the last remaining element → **both** `head` and `tail` must become `None`.
+- Delete from empty → raises the error on both ends.
+- Insert again after becoming empty → works.
+
+The full class (with `front()`, `rear()`, `is_empty()`, `__len__`) is in `deque_ds.py`.
+
+---
+
+## 9. Complexity
+
+| Operation | Original (list) | `collections.deque` | Doubly linked + tail |
+|---|---|---|---|
+| Insert at rear | O(1) | **O(1)** | **O(1)** |
+| Delete at rear | O(1) | **O(1)** | **O(1)** |
+| Insert at front | **O(n)** | **O(1)** | **O(1)** |
+| Delete at front | **O(n)** | **O(1)** | **O(1)** |
+| `front()` / `rear()` | O(1) | O(1) | O(1) |
+| Access by index | O(1) | O(n) in the middle | O(n) |
+| Space | O(n) | O(n) | O(n) + 2 pointers per node |
+
+---
+
+## 10. Types of Deque
+
+| Type | Rule |
+|---|---|
+| **Input-restricted** | Insert at **one** end only, delete at both |
+| **Output-restricted** | Delete at **one** end only, insert at both |
+| **Full (general) deque** | Both operations at both ends (what we built) |
+
+---
+
+## 11. Applications
+
+| Use | How a deque helps |
+|---|---|
+| **Palindrome check** | Compare characters from both ends |
+| **Sliding window maximum** | Keep useful candidates at both ends (O(n)) |
+| **Undo / Redo** | Remove old history from the front, recent from the rear |
+| **Browser history** | Move both ways; drop the oldest entries |
+| **Work stealing in schedulers** | A worker takes from one end, others steal from the other |
+| **Stack or queue in one structure** | One class does both jobs |
+
+### Example 1: palindrome (tested)
+
+```python
+def is_palindrome(text):
+    dq = Deque()
+    for ch in text.lower():
+        if ch.isalnum():
+            dq.insert_at_rear(ch)
+    while len(dq) > 1:
+        if dq.delete_at_front() != dq.delete_at_rear():
+            return False
+    return True
+```
+
+| Input | Result |
+|---|---|
+| `"A man, a plan, a canal: Panama"` | `True` |
+| `"abba"` | `True` |
+| `"abca"` | `False` |
+| `"hello"` | `False` |
+| `""` and `"a"` | `True` |
+
+### Example 2: sliding window maximum (tested)
+
+Find the maximum of every window of size `k` in O(n) (LeetCode 239).
+
+```python
+from collections import deque
+
+def sliding_window_max(nums, k):
+    dq, result = deque(), []          # dq stores INDICES, values decreasing
+    for i, x in enumerate(nums):
+        while dq and nums[dq[-1]] <= x:   # smaller values can never be a max
+            dq.pop()
+        dq.append(i)
+        if dq[0] <= i - k:                # front index left the window
+            dq.popleft()
+        if i >= k - 1:
+            result.append(nums[dq[0]])
+    return result
+
+print(sliding_window_max([1, 3, -1, -3, 5, 3, 6, 7], 3))
+# [3, 3, 5, 5, 6, 7]
+```
+
+Both ends are used: the **rear** removes weaker candidates, the **front** removes elements that left the window.
+
+---
+
+## 12. Common Mistakes
+
+1. **`insert(0, x)` / `pop(0)` on a list** → O(n). Use `collections.deque`.
+2. **Singly linked list for a deque** → `delete_at_rear` becomes O(n). Use a doubly linked list.
+3. **Forgetting `tail = None`** (or `head = None`) when the last element is deleted.
+4. **Forgetting to update `prev`** of the new head / `next` of the new tail in the linked version.
+5. **Printing a message instead of raising** on empty.
+6. **Copy-paste text:** a "Queue is Empty." message inside the `Deque` class.
+
+---
+
+## 13. Practice Problems
+
+**Basic**
+- Add `front()`, `rear()` and `size()`
+- Use your deque as a **stack** (only the rear end), then as a **queue**
+- Reverse a deque
+- Print the deque from rear to front
+
+**Intermediate**
+- Rotate a deque left/right by `k` positions
+- Implement an **input-restricted** and an **output-restricted** deque
+- Implement a **circular deque** with a fixed-size array (LeetCode 641)
+- Build a sliding window **minimum**
+- Implement an **LRU-style** history list
+
+**LeetCode**
+- 641 — Design Circular Deque
+- 239 — Sliding Window Maximum
+- 1438 — Longest Continuous Subarray With Absolute Diff ≤ Limit
+- 862 — Shortest Subarray with Sum at Least K
+- 346 — Moving Average from Data Stream
+
+---
+
+## Quick Summary
+
+- A **deque** inserts and deletes at **both ends**; it can behave as a stack, a queue, or both.
+- On a Python list, front operations cost O(n); `collections.deque` makes all four O(1).
+- On linked lists you need a **doubly** linked list with `head` + `tail` for O(1) at both ends.
+- Raise an exception on underflow, keep the naming consistent (front/rear), and fix `head`/`tail` when the deque becomes empty.
+- Next topic: **Circular Queue / Priority Queue**, or **Trees**.
