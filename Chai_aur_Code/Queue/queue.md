@@ -840,3 +840,439 @@ Both ends are used: the **rear** removes weaker candidates, the **front** remove
 - On linked lists you need a **doubly** linked list with `head` + `tail` for O(1) at both ends.
 - Raise an exception on underflow, keep the naming consistent (front/rear), and fix `head`/`tail` when the deque becomes empty.
 - Next topic: **Circular Queue / Priority Queue**, or **Trees**.
+
+
+# -------------------------------------------------------------------------
+# Circular Queue in Python — Learning Notes
+
+> **Topic:** Circular Queue (fixed-size array implementation)
+> **Language:** Python 3
+> **Principle:** FIFO, with the array treated as a **circle**
+> **Previous topics:** SLL, DLL, Circular LL, Stack, Queue, Deque
+
+---
+
+## Table of Contents
+
+1. [Why do we need a Circular Queue?](#1-why-do-we-need-a-circular-queue)
+2. [The Idea: Modulo Wrap-Around](#2-the-idea-modulo-wrap-around)
+3. [Empty and Full Conditions](#3-empty-and-full-conditions)
+4. [My Implementation](#4-my-implementation)
+5. [Dry Run](#5-dry-run)
+6. [Code Review](#6-code-review)
+7. [Improved Implementation](#7-improved-implementation)
+8. [Alternative: Using a `count`](#8-alternative-using-a-count)
+9. [Complexity](#9-complexity)
+10. [Applications](#10-applications)
+11. [Common Mistakes](#11-common-mistakes)
+12. [Practice Problems](#12-practice-problems)
+
+---
+
+## 1. Why do we need a Circular Queue?
+
+In a **fixed-size** array queue, `front` moves forward as elements are removed. The freed slots at the beginning are never used again, even though the queue says "full".
+
+```
+Linear queue, size 5:
+
+after 5 enqueues:   [10][20][30][40][50]    front=0  rear=4
+after 2 dequeues:   [ _ ][ _ ][30][40][50]  front=2  rear=4
+enqueue(60) → "FULL"!  (even though 2 slots are free)
+```
+
+A **circular queue** fixes this: after the last index, `rear` wraps around to index 0 and reuses the free space.
+
+```
+after 2 dequeues and enqueue(60), enqueue(70):
+
+[60][70][30][40][50]     front=2   rear=1
+  ↑   ↑   ↑
+  └───┘   front
+  rear wrapped around
+```
+
+---
+
+## 2. The Idea: Modulo Wrap-Around
+
+```python
+next_index = (index + 1) % size
+```
+
+| index | `(index + 1) % 5` |
+|---|---|
+| 0 | 1 |
+| 3 | 4 |
+| 4 | **0** ← wraps around |
+
+```
+        index 0
+     ┌───────────┐
+ 4 ──┤           ├── 1
+     │   array   │
+ 3 ──┤  as ring  ├── 2
+     └───────────┘
+```
+
+This one line is the heart of the whole topic. (It is the array version of the Circular Linked List, where the last node pointed back to head.)
+
+---
+
+## 3. Empty and Full Conditions
+
+Your implementation uses `front = rear = -1` for an empty queue.
+
+| State | Condition |
+|---|---|
+| **Empty** | `front == -1` |
+| **One element** | `front == rear` (and not -1) |
+| **Full** | `(rear + 1) % size == front` |
+
+**Good design choice:** because "empty" is marked by `-1`, **all `size` slots can be used**. Many textbook versions start with `front = rear = 0` and must waste one slot to tell empty from full. Yours does not.
+
+When the last element is removed (`front == rear`), both are reset to `-1`. This is the special case that keeps the empty/full conditions correct.
+
+---
+
+## 4. My Implementation
+
+```python
+class CircularQueue:
+    def __init__(self, size):
+        self.size = size
+        self.items = [None] * size
+        self.front = self.rear = -1
+
+    def enqueue(self, value):
+        if ((self.rear + 1) % self.size) == self.front:
+            print("Queue is full.")
+        elif self.front == -1:
+            self.front = self.rear = 0
+            self.items[self.rear] = value
+        else:
+            self.rear = (self.rear + 1) % self.size
+            self.items[self.rear] = value
+
+    def dequeue(self):
+        if self.front == -1:
+            print("Queue is Empty.")
+        elif self.front == self.rear:
+            print(self.items[self.front])
+            self.items[self.front] = None
+            self.front = self.rear = -1
+        else:
+            print(self.items[self.front])
+            self.items[self.front] = None
+            self.front = (self.front + 1) % self.size
+
+
+cq = CircularQueue(5)
+cq.enqueue(10)
+cq.enqueue(20)
+cq.enqueue(30)
+cq.enqueue(40)
+cq.enqueue(50)
+cq.dequeue()
+cq.enqueue(60)
+cq.dequeue()
+cq.dequeue()
+cq.dequeue()
+cq.dequeue()
+cq.dequeue()
+cq.dequeue()
+```
+
+---
+
+## 5. Dry Run
+
+| Step | Call | `items` | front | rear | Output |
+|---|---|---|---|---|---|
+| 1 | `enqueue(10)` | `[10, _, _, _, _]` | 0 | 0 | |
+| 2–5 | `enqueue(20, 30, 40, 50)` | `[10, 20, 30, 40, 50]` | 0 | 4 | |
+| 6 | `dequeue()` | `[_, 20, 30, 40, 50]` | 1 | 4 | `10` |
+| 7 | `enqueue(60)` | `[60, 20, 30, 40, 50]` | 1 | **0** | |
+| 8 | `dequeue()` | `[60, _, 30, 40, 50]` | 2 | 0 | `20` |
+| 9 | `dequeue()` | `[60, _, _, 40, 50]` | 3 | 0 | `30` |
+| 10 | `dequeue()` | `[60, _, _, _, 50]` | 4 | 0 | `40` |
+| 11 | `dequeue()` | `[60, _, _, _, _]` | **0** | 0 | `50` |
+| 12 | `dequeue()` (front == rear) | `[_, _, _, _, _]` | -1 | -1 | `60` |
+| 13 | `dequeue()` | `[_, _, _, _, _]` | -1 | -1 | `Queue is Empty.` |
+
+**Output:**
+```
+10
+20
+30
+40
+50
+60
+Queue is Empty.
+```
+
+Step 7 is the key moment: the array end was reached (`rear = 4`), so `rear` wrapped to index 0 and reused the slot freed by `10`. Step 11 shows `front` wrapping the same way: from 4 to 0.
+
+The driver is a good test: it fills the queue completely, removes, wraps around, then drains it and underflows.
+
+---
+
+## 6. Code Review
+
+I ran the original code on several cases. The core logic is **correct** (wrap-around, full check, empty check, reset to -1).
+
+### What was done well ✅
+- Wrap-around logic with `% self.size` is right for both `front` and `rear`.
+- All slots are usable (no wasted slot).
+- Clearing the slot (`items[front] = None`) after dequeue avoids stale data.
+- The single-element case (`front == rear`) is handled separately and resets the queue properly.
+- The driver exercises the wrap-around.
+
+### Improvement 1 — `dequeue` prints instead of returning 🟠
+
+`dequeue` prints the value, so the caller can't *use* it (`x = cq.dequeue()` gives `None`). A queue is useful because you process the removed element.
+
+```python
+r = c.dequeue()      # prints 1
+print(r)             # None   ← value lost
+```
+
+### Improvement 2 — Errors are printed, not raised 🟠
+
+"Queue is full." and "Queue is Empty." are only printed. The caller (the program) cannot detect or handle the problem. Raise exceptions instead. (Same lesson as Stack, Queue and Deque.)
+
+### Improvement 3 — No validation of `size` 🟠
+
+`CircularQueue(0)` is accepted and crashes later on `enqueue` with `ZeroDivisionError: integer modulo by zero`. Validate `size > 0` in `__init__`. (`size = 1` works correctly: tested.)
+
+### Improvement 4 — Missing helpers 🟡
+
+No `peek()`, `is_empty()`, `is_full()`, `__len__`, or a way to see the contents. These make the class testable and usable.
+
+### Improvement 5 — Naming / encapsulation 🟡
+
+`self.front`, `self.rear`, `self.items` are public, so outside code can corrupt them (`cq.front = 3`). Use `_front`, `_rear`, `_items`, and expose the state via methods.
+
+---
+
+## 7. Improved Implementation
+
+```python
+class QueueFullError(Exception):
+    """Raised when enqueue is called on a full queue."""
+
+
+class QueueEmptyError(Exception):
+    """Raised when dequeue/peek is called on an empty queue."""
+
+
+class CircularQueue:
+    """Fixed-size circular queue using an array (list).
+
+    front = index of the first element, rear = index of the last element.
+    front == -1 means the queue is empty. All `size` slots can be used.
+    """
+
+    def __init__(self, size):
+        if not isinstance(size, int) or size <= 0:
+            raise ValueError("size must be a positive integer.")
+        self._size = size
+        self._items = [None] * size
+        self._front = -1
+        self._rear = -1
+
+    def is_empty(self):
+        return self._front == -1
+
+    def is_full(self):
+        return not self.is_empty() and (self._rear + 1) % self._size == self._front
+
+    def enqueue(self, value):
+        if self.is_full():
+            raise QueueFullError("Queue is full.")
+        if self.is_empty():
+            self._front = self._rear = 0
+        else:
+            self._rear = (self._rear + 1) % self._size   # wrap around
+        self._items[self._rear] = value
+
+    def dequeue(self):
+        if self.is_empty():
+            raise QueueEmptyError("Queue is empty.")
+        value = self._items[self._front]
+        self._items[self._front] = None                  # clear the slot
+        if self._front == self._rear:                    # last element removed
+            self._front = self._rear = -1
+        else:
+            self._front = (self._front + 1) % self._size # wrap around
+        return value
+
+    def peek(self):
+        if self.is_empty():
+            raise QueueEmptyError("Queue is empty.")
+        return self._items[self._front]
+
+    def __len__(self):
+        if self.is_empty():
+            return 0
+        return (self._rear - self._front) % self._size + 1
+
+    def to_list(self):
+        """Elements from front to rear (without removing them)."""
+        return [self._items[(self._front + i) % self._size] for i in range(len(self))]
+
+    def __repr__(self):
+        return (f"CircularQueue(front -> rear: {self.to_list()}, "
+                f"capacity={self._size}, front={self._front}, rear={self._rear})")
+```
+
+### Two formulas worth remembering
+
+```python
+# number of elements
+(rear - front) % size + 1          # when the queue is not empty
+
+# i-th element from the front
+items[(front + i) % size]
+```
+
+### Running your driver on the new class
+
+```
+10
+20
+30
+40
+50
+60
+Queue is empty.
+```
+
+Same output, but now `dequeue` **returns** the value, and the last line comes from a caught `QueueEmptyError`.
+
+### Testing done
+
+- Your exact driver (wrap-around, drain, underflow)
+- Enqueue on a full queue → `QueueFullError`
+- Dequeue / peek on an empty queue → `QueueEmptyError`
+- `size` = 0, negative, `"x"`, `2.5` → `ValueError`
+- `size = 1` (full after one element; reuse after dequeue)
+- **Randomized test:** 5,000 random enqueue/dequeue operations on capacities 1, 2, 3 and 7, compared against Python's `collections.deque`. All matched.
+
+---
+
+## 8. Alternative: Using a `count`
+
+Instead of `-1` markers, store the **number of elements**. Only `front` and `count` are needed, and `rear` is calculated:
+
+```python
+rear = (front + count) % size     # next free slot
+```
+
+```python
+class CountCircularQueue:
+    def __init__(self, size):
+        if not isinstance(size, int) or size <= 0:
+            raise ValueError("size must be a positive integer.")
+        self._size = size
+        self._items = [None] * size
+        self._front = 0
+        self._count = 0
+
+    def enqueue(self, value):
+        if self._count == self._size:
+            raise QueueFullError("Queue is full.")
+        rear = (self._front + self._count) % self._size
+        self._items[rear] = value
+        self._count += 1
+
+    def dequeue(self):
+        if self._count == 0:
+            raise QueueEmptyError("Queue is empty.")
+        value = self._items[self._front]
+        self._items[self._front] = None
+        self._front = (self._front + 1) % self._size
+        self._count -= 1
+        return value
+```
+
+| | `-1` markers (yours) | `count` |
+|---|---|---|
+| Variables | `front`, `rear` | `front`, `count` |
+| Empty | `front == -1` | `count == 0` |
+| Full | `(rear + 1) % size == front` | `count == size` |
+| Special case on last removal | Yes (reset to -1) | **No** |
+| Simplicity | More branches | **Fewer branches** |
+
+Both are correct (both passed the randomized test). The `count` version is simpler to get right; the `-1` version is the classic textbook form and good for exams/interviews.
+
+Both classes are in `circular_queue.py`.
+
+---
+
+## 9. Complexity
+
+| Operation | Time | Space |
+|---|---|---|
+| `enqueue` | **O(1)** | O(1) |
+| `dequeue` | **O(1)** | O(1) |
+| `peek`, `is_empty`, `is_full`, `len` | **O(1)** | O(1) |
+| Whole structure | | O(size), fixed |
+
+Unlike the earlier list-based queue (where `pop(0)` was O(n)), **nothing is shifted**: only the `front` / `rear` indexes move. That is why a circular queue is O(1) for both operations with a plain array.
+
+---
+
+## 10. Applications
+
+| Use | Why a circular queue fits |
+|---|---|
+| **Buffers** (keyboard, audio, video streaming) | Fixed memory; old slots are reused continuously |
+| **CPU scheduling** (round-robin) | Processes take turns in a cycle |
+| **Traffic lights** | States repeat in a loop |
+| **Producer–consumer problems** | Fixed-size shared buffer between two threads |
+| **Network packet buffers** | Bounded memory, FIFO order |
+| **Fixed-size "last N" history** | Keep only the most recent items |
+
+---
+
+## 11. Common Mistakes
+
+1. **Forgetting `% size`** when moving `front` or `rear` → `IndexError` at the end of the array.
+2. **Not resetting to `-1`** after removing the last element → `front` and `rear` keep moving, and the queue may look full or wrongly empty.
+3. **Wrong full check** (`rear == size - 1`) → that's the linear queue condition, not the circular one.
+4. **Mixing up the three states** (empty, one element, full) in the same `if` chain.
+5. **Printing instead of returning/raising** → the caller can't use the result.
+6. **Not validating `size`** → `size = 0` crashes with `ZeroDivisionError`.
+7. **Confusing `rear` with "next free slot":** in this design `rear` is the **last filled** index.
+
+---
+
+## 12. Practice Problems
+
+**Basic**
+- Add `peek()`, `is_full()`, `is_empty()`, `__len__`
+- Print the queue from front to rear without removing anything
+- Enqueue on a full queue: **overwrite the oldest** element instead of raising an error (a "ring buffer")
+
+**Intermediate**
+- Rewrite your class with `count` instead of `-1` markers
+- Implement a **Circular Deque** (insert and delete at both ends, wrapping both ways)
+- Implement a **moving average** over the last `k` values using a circular queue
+- Simulate **round-robin scheduling** with a time quantum
+
+**LeetCode**
+- 622 — Design Circular Queue
+- 641 — Design Circular Deque
+- 346 — Moving Average from Data Stream
+- 933 — Number of Recent Calls
+
+---
+
+## Quick Summary
+
+- A circular queue reuses freed array slots by wrapping indexes with `% size`.
+- Your design (`front = rear = -1` for empty) is clean and wastes no slot.
+- Key moments: first enqueue (`front = rear = 0`), wrap-around (`(rear + 1) % size`), and last dequeue (reset to `-1`).
+- Fixes: return values from `dequeue`, raise exceptions instead of printing, validate `size`, add `peek` / `is_empty` / `is_full` / `len`.
+- Next topic: **Priority Queue**, or **Trees**.
